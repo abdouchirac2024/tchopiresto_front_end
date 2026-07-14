@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ══════════════════════════════════════
+   TchopiResto — Styles globaux
+   ══════════════════════════════════════ */
+
+@layer base {
+  :root {
+    --tchop-primary: #FF822E;
+    --tchop-secondary: #D97706;
+    --tchop-accent: #DC2626;
+    --tchop-bg: #F7F7F7;
+    --tchop-text: #3C3C3C;
+  }
+
+  html {
+    @apply antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-sand-50 text-sand-900 font-body;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display font-semibold tracking-tight;
+  }
+}
+
+@layer components {
+  /* Bouton primary */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-tchop-600 hover:bg-tchop-700 active:bg-tchop-800
+           text-white font-medium
+           px-5 py-2.5 rounded-xl
+           transition-all duration-150
+           shadow-card hover:shadow-card-lg
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* Bouton secondary */
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-white hover:bg-sand-100
+           text-sand-900 font-medium
+           border border-sand-200
+           px-5 py-2.5 rounded-xl
+           transition-all duration-150
+           shadow-card;
+  }
+
+  /* Bouton danger */
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2
+           bg-fire-600 hover:bg-fire-700
+           text-white font-medium
+           px-5 py-2.5 rounded-xl
+           transition-all duration-150;
+  }
+
+  /* Bouton gold */
+  .btn-gold {
+    @apply inline-flex items-center justify-center gap-2
+           bg-gold-600 hover:bg-gold-700
+           text-white font-medium
+           px-5 py-2.5 rounded-xl
+           transition-all duration-150;
+  }
+
+  /* Card */
+  .card {
+    @apply bg-white rounded-2xl shadow-card border border-sand-100
+           p-5 transition-shadow hover:shadow-card-lg;
+  }
+
+  /* Badge (état commande) */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5
+           text-xs font-semibold rounded-full;
+  }
+
+  .badge-pending    { @apply bg-gold-100 text-gold-700; }
+  .badge-confirmed  { @apply bg-tchop-100 text-tchop-700; }
+  .badge-preparing  { @apply bg-gold-100 text-gold-700; }
+  .badge-ready      { @apply bg-tchop-200 text-tchop-800; }
+  .badge-served     { @apply bg-tchop-100 text-tchop-600; }
+  .badge-paid       { @apply bg-sand-200 text-sand-700; }
+  .badge-cancelled  { @apply bg-fire-100 text-fire-700; }
+
+  /* Input */
+  .input {
+    @apply w-full px-4 py-2.5 rounded-xl
+           border border-sand-200
+           bg-white text-sand-900
+           placeholder:text-sand-400
+           focus:outline-none focus:ring-2 focus:ring-tchop-500/30 focus:border-tchop-500
+           transition-colors;
+  }
+
+  /* Table status indicators */
+  .table-dot-free     { @apply bg-tchop-400; }
+  .table-dot-occupied { @apply bg-gold-500; }
+  .table-dot-billing  { @apply bg-fire-500; }
+
+  /* KDS Column */
+  .kds-column {
+    @apply flex flex-col gap-3 p-3 rounded-2xl min-h-[60vh];
+  }
+
+  .kds-column-pending   { @apply bg-gold-50; }
+  .kds-column-preparing { @apply bg-gold-100; }
+  .kds-column-ready     { @apply bg-tchop-50; }
+
+  /* Order ticket (cuisine) */
+  .order-ticket {
+    @apply bg-white rounded-xl shadow-card border border-sand-200 p-4
+           animate-slide-up;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}

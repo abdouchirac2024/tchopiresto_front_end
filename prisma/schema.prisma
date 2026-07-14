@@ -1,0 +1,396 @@
+// ══════════════════════════════════════════════════════════
+// TchopiResto — Schéma Prisma complet
+// Base de données : SQLite (restaurant.db)
+// ══════════════════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────
+// 1. Configuration du restaurant
+// ─────────────────────────────────
+
+model Restaurant {
+  id        Int      @id @default(autoincrement())
+  name      String   @default("TchopiResto")
+  logo      String?
+  address   String?
+  phone     String?
+  email     String?
+  currency  String   @default("XAF")
+  locale    String   @default("fr-CM")
+  taxRate   Float    @default(0)    // TVA en pourcentage
+  taxLabel  String   @default("TVA")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Setting {
+  id    Int    @id @default(autoincrement())
+  key   String @unique
+  value String
+}
+
+// ─────────────────────────────────
+// 2. Rôles et permissions (RBAC)
+// ─────────────────────────────────
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique // client, waiter, cook, cashier, manager, admin
+  label       String           // Nom affiché : "Serveur", "Cuisinier"...
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+}
+
+model Permission {
+  id    Int              @id @default(autoincrement())
+  code  String           @unique // ex: "order.create", "order.cancel", "product.update"
+  label String
+  roles RolePermission[]
+}
+
+model RolePermission {
+  id           Int        @id @default(autoincrement())
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+// ─────────────────────────────────
+// 3. Utilisateurs
+// ─────────────────────────────────
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  username     String     @unique
+  passwordHash String
+  roleId       Int
+  role         Role       @relation(fields: [roleId], references: [id])
+  pin          String?    // PIN rapide pour la cuisine/caisse
+  avatar       String?
+  isActive     Boolean    @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  // Relations
+  orders       Order[]    @relation("WaiterOrders")
+  payments     Payment[]  @relation("CashierPayments")
+  auditLogs    AuditLog[]
+  statusChanges OrderStatusHistory[]
+}
+
+// ─────────────────────────────────
+// 4. Tables du restaurant
+// ─────────────────────────────────
+
+model Table {
+  id       Int      @id @default(autoincrement())
+  number   Int      @unique
+  label    String?  // "Terrasse 3", "VIP 1"
+  seats    Int      @default(4)
+  qrToken  String   @unique @default(cuid()) // Jeton sécurisé pour QR
+  status   String   @default("free")          // free, occupied, billing
+  posX     Float?   // Position sur le plan de salle
+  posY     Float?
+  isActive Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  orders       Order[]
+  reservations Reservation[]
+}
+
+// ─────────────────────────────────
+// 5. Menu : catégories et produits
+// ─────────────────────────────────
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String
+  slug      String    @unique
+  icon      String?   // Emoji ou nom d'icône
+  sortOrder Int       @default(0)
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id          Int      @id @default(autoincrement())
+  categoryId  Int
+  category    Category @relation(fields: [categoryId], references: [id])
+  name        String
+  slug        String   @unique
+  description String?
+  price       Float
+  image       String?  // Chemin de l'image principale
+  tags        String?  // JSON: ["vegetarian","spicy","no_pork"]
+  allergens   String?  // JSON: ["gluten","lactose"]
+  prepTime    Int?     // Temps de préparation estimé (minutes)
+  isAvailable Boolean  @default(true)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  images      ProductImage[]
+  options     ProductOption[]
+  ingredients ProductIngredient[]
+  orderItems  OrderItem[]
+}
+
+model ProductImage {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  alt       String?
+  sortOrder Int     @default(0)
+}
+
+model ProductOption {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String  // "Taille", "Supplément", "Cuisson"
+  choices   String  // JSON: [{"label":"Petit","price":0},{"label":"Grand","price":500}]
+  required  Boolean @default(false)
+  sortOrder Int     @default(0)
+}
+
+// ─────────────────────────────────
+// 6. Stock et ingrédients
+// ─────────────────────────────────
+
+model Ingredient {
+  id        Int     @id @default(autoincrement())
+  name      String  @unique
+  unit      String  // "kg", "L", "pièce"
+  stock     Float   @default(0)
+  minStock  Float   @default(0) // Seuil d'alerte
+  costPrice Float?  // Prix d'achat unitaire
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products  ProductIngredient[]
+  movements StockMovement[]
+}
+
+model ProductIngredient {
+  id           Int        @id @default(autoincrement())
+  productId    Int
+  ingredientId Int
+  quantity     Float      // Quantité nécessaire par produit
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, ingredientId])
+}
+
+model StockMovement {
+  id           Int        @id @default(autoincrement())
+  ingredientId Int
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  type         String     // "in" (entrée) | "out" (sortie) | "adjustment"
+  quantity     Float
+  reason       String?
+  createdAt    DateTime   @default(now())
+}
+
+// ─────────────────────────────────
+// 7. Commandes
+// ─────────────────────────────────
+
+model Order {
+  id         Int      @id @default(autoincrement())
+  orderNo    String   @unique @default(cuid()) // Numéro lisible
+  tableId    Int
+  table      Table    @relation(fields: [tableId], references: [id])
+  waiterId   Int?
+  waiter     User?    @relation("WaiterOrders", fields: [waiterId], references: [id])
+  status     String   @default("draft")
+  // États: draft, pending, confirmed, preparing, ready, served, paid, completed, cancelled, refused, refunded
+  subtotal   Float    @default(0)
+  taxAmount  Float    @default(0)
+  total      Float    @default(0)
+  note       String?  // Note générale client
+  guestCount Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  items          OrderItem[]
+  payments       Payment[]
+  statusHistory  OrderStatusHistory[]
+  notifications  Notification[]
+}
+
+model OrderItem {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Int      @default(1)
+  unitPrice Float    // Prix verrouillé au moment de la commande (RG-10)
+  note      String?  // "Sans oignons"
+  status    String   @default("pending")
+  // États item: pending, preparing, ready, served, cancelled
+  options   String?  // JSON: [{"name":"Taille","choice":"Grand","price":500}]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model OrderStatusHistory {
+  id          Int      @id @default(autoincrement())
+  orderId     Int
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus  String
+  toStatus    String
+  changedById Int
+  changedBy   User     @relation(fields: [changedById], references: [id])
+  reason      String?  // Motif obligatoire si annulation
+  createdAt   DateTime @default(now())
+}
+
+// ─────────────────────────────────
+// 8. Paiements
+// ─────────────────────────────────
+
+model PaymentMethod {
+  id       Int      @id @default(autoincrement())
+  code     String   @unique  // "cash", "mtn_momo", "orange_money", "card"
+  label    String   // "Espèces", "MTN MoMo", "Orange Money", "Carte bancaire"
+  icon     String?
+  isActive Boolean  @default(true)
+  sortOrder Int     @default(0)
+
+  payments Payment[]
+}
+
+model Payment {
+  id              Int           @id @default(autoincrement())
+  orderId         Int
+  order           Order         @relation(fields: [orderId], references: [id])
+  paymentMethodId Int
+  paymentMethod   PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+  amount          Float
+  received        Float?        // Montant reçu (pour calcul du rendu)
+  change          Float?        // Rendu monnaie
+  status          String        @default("paid") // paid, refunded, partial
+  reference       String?       // Référence externe (MoMo, carte)
+  cashierId       Int
+  cashier         User          @relation("CashierPayments", fields: [cashierId], references: [id])
+  createdAt       DateTime      @default(now())
+}
+
+// ─────────────────────────────────
+// 9. Notifications
+// ─────────────────────────────────
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String   // "order_new", "item_ready", "table_call", "bill_request", "order_cancelled"
+  title     String
+  message   String
+  orderId   Int?
+  order     Order?   @relation(fields: [orderId], references: [id])
+  targetRole String? // "waiter", "kitchen", "cashier"
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+// ─────────────────────────────────
+// 10. Réservations
+// ─────────────────────────────────
+
+model Reservation {
+  id          Int      @id @default(autoincrement())
+  tableId     Int
+  table       Table    @relation(fields: [tableId], references: [id])
+  guestName   String
+  guestPhone  String?
+  guestCount  Int      @default(2)
+  date        DateTime
+  duration    Int      @default(120) // Minutes
+  status      String   @default("pending") // pending, confirmed, cancelled, completed
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ─────────────────────────────────
+// 11. Avis clients
+// ─────────────────────────────────
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  tableId   Int
+  rating    Int      // 1 à 5
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+// ─────────────────────────────────
+// 12. Promotions et coupons
+// ─────────────────────────────────
+
+model Coupon {
+  id         Int       @id @default(autoincrement())
+  code       String    @unique
+  type       String    // "percentage" | "fixed"
+  value      Float     // -10% ou -500 XAF
+  minOrder   Float?    // Montant minimum de commande
+  maxUses    Int?
+  usedCount  Int       @default(0)
+  isActive   Boolean   @default(true)
+  startsAt   DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// ─────────────────────────────────
+// 13. Imprimantes
+// ─────────────────────────────────
+
+model Printer {
+  id       Int     @id @default(autoincrement())
+  name     String  // "Imprimante Cuisine", "Imprimante Caisse"
+  type     String  // "kitchen" | "receipt"
+  ip       String? // Adresse IP (imprimante réseau)
+  port     Int?
+  isActive Boolean @default(true)
+}
+
+// ─────────────────────────────────
+// 14. Journal d'audit
+// ─────────────────────────────────
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  action    String   // "order.cancel", "payment.refund", "product.price_change"
+  entity    String   // "Order", "Payment", "Product"
+  entityId  Int
+  details   String?  // JSON avec l'avant/après
+  createdAt DateTime @default(now())
+}

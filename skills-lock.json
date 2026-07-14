@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "ui-ux-master": {
+      "source": "kdbhalala/ui-ux-master",
+      "sourceType": "github",
+      "skillPath": "SKILL.md",
+      "computedHash": "00509c1ab05c08004ec013d7e37bf18897ca235c616fa12541df9803b68f33e9"
+    }
+  }
+}

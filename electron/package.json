@@ -1,0 +1,8 @@
+{
+  "name": "tchopiresto-desktop",
+  "version": "1.0.0",
+  "description": "TchopiResto — Application desktop",
+  "main": "main.js",
+  "author": "TchopiResto",
+  "license": "MIT"
+}
